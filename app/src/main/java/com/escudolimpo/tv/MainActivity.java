@@ -2,6 +2,7 @@ package com.escudolimpo.tv;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -51,6 +52,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private long lastBackPress = 0;
     private int autoRetries = 0;
+    private boolean backHeld = false;
+    private Updater updater;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -94,6 +97,10 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                String fit = prefs.getString("fit", "auto");
+                view.evaluateJavascript(
+                    "try{if(localStorage.getItem('escudo-fit')!=='" + fit + "'){localStorage.setItem('escudo-fit','" + fit + "');}}catch(e){}"
+                        + "if(window.__escudoFit)window.__escudoFit();", null);
                 // O YouTube recusou a interface de TV? Tenta a próxima identificação.
                 if (url != null && url.contains("youtube.com") && !url.contains("/tv")
                         && autoRetries < USER_AGENTS.length - 1) {
@@ -112,6 +119,9 @@ public class MainActivity extends Activity {
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         web.requestFocus();
+
+        updater = new Updater(this, prefs);
+        web.postDelayed(() -> updater.autoCheck(), 8000);
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
@@ -144,6 +154,16 @@ public class MainActivity extends Activity {
         // VOLTAR do controle -> tecla "Esc" para o YouTube (é o "voltar" da interface de TV).
         // Na tela inicial, apertar duas vezes seguidas fecha o app.
         if (code == KeyEvent.KEYCODE_BACK) {
+            // Segurar VOLTAR por ~1 segundo abre o menu de ajustes
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 8 && !backHeld) {
+                backHeld = true;
+                showOptions();
+                return true;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP && backHeld) {
+                backHeld = false;
+                return true;
+            }
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 String url = web.getUrl() == null ? "" : web.getUrl();
                 boolean atHome = !url.contains("#/") || url.endsWith("#/") || url.contains("#/browse");
@@ -160,13 +180,55 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // MENU do controle -> troca o modo de compatibilidade (se a tela não abrir direito)
-        if (code == KeyEvent.KEYCODE_MENU) {
-            if (event.getAction() == KeyEvent.ACTION_UP) nextUserAgent(true);
+        // MENU do controle (ou SETTINGS / botão de opções) -> menu de ajustes do app
+        if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_SETTINGS
+                || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_GUIDE) {
+            if (event.getAction() == KeyEvent.ACTION_UP) showOptions();
             return true;
         }
 
         return super.dispatchKeyEvent(event);
+    }
+
+    // ---------- Menu de ajustes ----------
+    private static final String[] FIT_VALUES = {"auto", "100", "97", "95", "92", "90", "85"};
+
+    private void showOptions() {
+        String fit = prefs.getString("fit", "auto");
+        String[] items = {
+            "Ajustar tela: Automático" + ("auto".equals(fit) ? "  ✓" : ""),
+            "Ajustar tela: 100% (sem reduzir)" + ("100".equals(fit) ? "  ✓" : ""),
+            "Ajustar tela: 97%" + ("97".equals(fit) ? "  ✓" : ""),
+            "Ajustar tela: 95%" + ("95".equals(fit) ? "  ✓" : ""),
+            "Ajustar tela: 92%" + ("92".equals(fit) ? "  ✓" : ""),
+            "Ajustar tela: 90%" + ("90".equals(fit) ? "  ✓" : ""),
+            "Ajustar tela: 85%" + ("85".equals(fit) ? "  ✓" : ""),
+            "Trocar modo de compatibilidade",
+            "Recarregar",
+            "Procurar atualização"
+        };
+        new AlertDialog.Builder(this)
+            .setTitle("Escudo TV — versão " + BuildConfig.VERSION_CODE)
+            .setItems(items, (d, which) -> {
+                if (which < FIT_VALUES.length) {
+                    applyFit(FIT_VALUES[which]);
+                    Toast.makeText(this, items[which].replace("  ✓", ""), Toast.LENGTH_SHORT).show();
+                } else if (which == FIT_VALUES.length) {
+                    nextUserAgent(true);
+                } else if (which == FIT_VALUES.length + 1) {
+                    web.reload();
+                } else {
+                    updater.manualCheck();
+                }
+            })
+            .show();
+    }
+
+    private void applyFit(String value) {
+        prefs.edit().putString("fit", value).apply();
+        web.evaluateJavascript(
+            "try{localStorage.setItem('escudo-fit','" + value + "');}catch(e){}"
+                + "if(window.__escudoFit)window.__escudoFit();", null);
     }
 
     private String readAsset(String name) {
@@ -198,6 +260,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (updater != null) updater.resumePendingInstall();
     }
 
     @Override

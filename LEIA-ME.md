@@ -56,6 +56,39 @@ Se ficar vermelho ❌, abra a execução, copie a mensagem de erro e me mande.
 - **A tela não abriu direito?** Aperte **MENU** (ou ☰) no controle para trocar o
   "modo de compatibilidade". O app tem 3 modos e tenta sozinho se o primeiro falhar.
 
+## Atualizações automáticas
+
+O app procura versão nova no GitHub ao abrir (no máximo a cada 6 horas) e pergunta se
+você quer atualizar. Também dá para procurar na hora: segure VOLTAR → **Procurar atualização**.
+
+**Configuração (uma vez):**
+1. **Segredo da assinatura:** no GitHub, abra o repositório → **Settings** →
+   **Secrets and variables** → **Actions** → **New repository secret**.
+   - Name: `KEYSTORE_BASE64`
+   - Secret: cole todo o conteúdo do arquivo `chave-assinatura-COLAR-NO-GITHUB.txt`
+   - **Add secret**. Depois pode apagar esse .txt do computador (o `app/escudo.keystore`
+     é a cópia de segurança da chave: guarde, mas ele nunca vai para o GitHub).
+2. **Deixar o repositório público** (o app só consegue baixar de repositório público):
+   **Settings** → fim da página, **Danger Zone** → **Change visibility** → **Public**.
+3. Envie as mudanças (PowerShell, na pasta do projeto):
+   ```powershell
+   git rm --cached app/escudo.keystore
+   Move-Item -Force MOVER-PARA-.github-workflows-build.yml .github\workflows\build.yml
+   git add .
+   git commit -m "Atualizacao automatica"
+   git push
+   ```
+4. Em **Actions**, espere ficar verde. A versão aparece também em **Releases**
+   (lado direito da página do repositório).
+5. **Só desta vez**, desinstale o Escudo TV da TV e instale o novo `EscudoTV.apk` pelo pen
+   drive (a assinatura mudou). Daqui para frente, as atualizações chegam pelo próprio app.
+
+Na primeira atualização pelo app, a TV pede para permitir que o **Escudo TV instale apps**:
+ative **Permitir desta fonte** e volte, a instalação continua sozinha.
+
+**Para publicar uma versão nova:** mude o que quiser e faça `git push`. O GitHub gera o
+.apk, publica em Releases, e a TV oferece a atualização.
+
 ## Como o bloqueio funciona
 1. Apaga a lista de comerciais dos dados do vídeo antes do player ler. Assim o
    comercial nem carrega.
@@ -66,6 +99,6 @@ Se ficar vermelho ❌, abra a execução, copie a mensagem de erro e me mande.
 - É a versão web de TV do YouTube, não o app oficial. Em TVs mais fracas pode ficar um
   pouco mais lenta.
 - O YouTube muda com frequência. Se os comerciais voltarem, o `blocker.js` (em
-  `app/src/main/assets`) precisa de ajuste. Depois de mudar qualquer arquivo no
-  GitHub, ele gera um APK novo sozinho.
+  `app/src/main/assets`) precisa de ajuste; depois do `git push`, a TV recebe a
+  correção pela atualização automática.
 - Os termos de uso do YouTube não permitem bloqueadores.

@@ -67,6 +67,45 @@
     if (v && v.paused) { try { v.play(); } catch (e) {} }
   };
 
+
+  // ================= Encaixar a imagem na tela =================
+  // Modo vem do menu do app: 'auto' ou uma porcentagem (100, 95, 90...)
+  const fitMode = () => { try { return localStorage.getItem('escudo-fit') || 'auto'; } catch (e) { return 'auto'; } };
+  let fitting = false;
+  const fitScreen = () => {
+    const de = document.documentElement;
+    const body = document.body;
+    if (!de || !body || fitting) return;
+    fitting = true;
+    // impede a página inteira de "subir" quando o foco vai para baixo
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    de.style.setProperty('overflow', 'hidden', 'important');
+    body.style.setProperty('overflow', 'hidden', 'important');
+
+    const mode = fitMode();
+    de.style.transform = '';
+    const vw = window.innerWidth, vh = window.innerHeight;
+    // só a altura importa: as fileiras de vídeos passam da largura de propósito
+    const h = Math.max(de.scrollHeight, body.scrollHeight, vh);
+    let s = Math.max(0.6, Math.min(1, vh / h));          // encaixe automático
+    if (mode !== 'auto') {
+      const pct = Math.min(100, Math.max(50, parseInt(mode, 10) || 100)) / 100;
+      s *= pct;                                           // margem extra para TVs que cortam as bordas
+    }
+    if (s > 0.995) s = 1;
+    if (s < 1) {
+      const tx = (vw - vw * s) / 2;
+      const ty = Math.max(0, (vh - h * s) / 2);
+      de.style.transformOrigin = '0 0';
+      de.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+      de.style.background = '#000';
+    }
+    fitting = false;
+  };
+  window.__escudoFit = fitScreen;
+  window.addEventListener('resize', fitScreen);
+  window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, true);
+
   // ================= Camada 3: pular o que passar =================
   const AD_MARKERS = [
     '.ad-showing', '.ad-interrupting', 'ytlr-ad-ui-renderer', 'ytlr-player-ad-overlay-renderer',
@@ -119,6 +158,9 @@
       childList: true, subtree: true, attributes: true, attributeFilter: ['class']
     });
     setInterval(tick, 300);
+    // reajusta a tela algumas vezes enquanto o YouTube monta a interface
+    [500, 1500, 3000, 6000, 10000].forEach((ms) => setTimeout(fitScreen, ms));
+    setInterval(fitScreen, 5000);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();

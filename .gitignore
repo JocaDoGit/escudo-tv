@@ -3,3 +3,6 @@ build/
 local.properties
 *.iml
 .idea/
+app/escudo.keystore
+*.keystore
+chave-*.txt
