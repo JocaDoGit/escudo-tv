@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private int autoRetries = 0;
     private boolean backHeld = false;
     private Updater updater;
+    private boolean welcomeQueued = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -97,6 +98,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                maybeShowWelcome();
                 String fit = prefs.getString("fit", "auto");
                 view.evaluateJavascript(
                     "try{if(localStorage.getItem('escudo-fit')!=='" + fit + "'){localStorage.setItem('escudo-fit','" + fit + "');}}catch(e){}"
@@ -188,6 +190,37 @@ public class MainActivity extends Activity {
         }
 
         return super.dispatchKeyEvent(event);
+    }
+
+    // ---------- Informativo da primeira abertura ----------
+    private void maybeShowWelcome() {
+        if (welcomeQueued || prefs.getBoolean("welcome_v1", false)) return;
+        welcomeQueued = true;
+        web.postDelayed(() -> {
+            if (isFinishing()) return;
+            new AlertDialog.Builder(this)
+                .setTitle("Bem-vindo ao Escudo TV")
+                .setMessage(
+                    "Assista ao YouTube sem comerciais.\n\n"
+                    + "COMO ABRIR O MENU\n"
+                    + "• Segure o botão VOLTAR do controle por 1 segundo\n"
+                    + "• ou aperte MENU (☰), se o seu controle tiver\n\n"
+                    + "NO MENU VOCÊ PODE\n"
+                    + "• Ajustar o tamanho da imagem na tela\n"
+                    + "• Trocar o modo de compatibilidade\n"
+                    + "• Recarregar a página\n"
+                    + "• Procurar atualização\n\n"
+                    + "PARA SAIR\n"
+                    + "• Na tela inicial, aperte VOLTAR duas vezes")
+                .setPositiveButton("Entendi", (d, w) -> markWelcomeSeen())
+                .setNeutralButton("Abrir o menu agora", (d, w) -> { markWelcomeSeen(); showOptions(); })
+                .setCancelable(false)
+                .show();
+        }, 2500);
+    }
+
+    private void markWelcomeSeen() {
+        prefs.edit().putBoolean("welcome_v1", true).apply();
     }
 
     // ---------- Menu de ajustes ----------
