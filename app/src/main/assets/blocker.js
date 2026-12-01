@@ -7,6 +7,7 @@
   if (window.__escudoTV) return;
   window.__escudoTV = true;
   if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
+  const MODE = window.__escudoMode === 'mobile' ? 'mobile' : 'tv';
 
   // ================= Camada 1 + 2: limpar os dados do vídeo =================
   const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams', 'adBreakParams'];
@@ -73,6 +74,7 @@
   const fitMode = () => { try { return localStorage.getItem('escudo-fit') || 'auto'; } catch (e) { return 'auto'; } };
   let fitting = false;
   const fitScreen = () => {
+    if (MODE !== 'tv') return;
     const de = document.documentElement;
     const body = document.body;
     if (!de || !body || fitting) return;
@@ -104,7 +106,26 @@
   };
   window.__escudoFit = fitScreen;
   window.addEventListener('resize', fitScreen);
-  window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, true);
+  if (MODE === 'tv') {
+    window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, true);
+  }
+
+  // ================= Celular / tablet: esconder anúncios da página =================
+  const MOBILE_CSS = `
+    ad-slot-renderer, ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer,
+    ytm-promoted-sparkles-text-search-renderer, ytm-promoted-video-renderer, ytm-companion-ad-renderer,
+    ytm-companion-slot, ytm-rich-item-renderer:has(ad-slot-renderer), ytm-statement-banner-renderer,
+    ytm-mealbar-promo-renderer, ytm-merch-shelf-renderer, .ytp-ad-overlay-container, .ytp-ad-image-overlay,
+    ytm-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+    ytm-enforcement-message-view-model, ytd-enforcement-message-view-model
+    { display: none !important; }`;
+  const addMobileCss = () => {
+    if (MODE !== 'mobile' || document.getElementById('escudo-m')) return;
+    const st = document.createElement('style');
+    st.id = 'escudo-m';
+    st.textContent = MOBILE_CSS;
+    (document.head || document.documentElement).appendChild(st);
+  };
 
   // ================= Camada 3: pular o que passar =================
   const AD_MARKERS = [
@@ -151,6 +172,7 @@
   };
 
   const start = () => {
+    addMobileCss();
     // limita a frequência para não pesar no processador da TV
     let pending = false;
     const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; tick(); }, 150); };

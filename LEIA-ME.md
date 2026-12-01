@@ -1,4 +1,4 @@
-# Escudo TV — YouTube sem anúncios para Google TV
+# Escudo TV — YouTube sem anúncios para TV, celular e tablet
 
 App para TV com Google TV / Android TV (testado para Hisense). Abre a interface de TV
 do próprio YouTube, usada com o controle remoto, com o bloqueador embutido.
@@ -55,6 +55,25 @@ Se ficar vermelho ❌, abra a execução, copie a mensagem de erro e me mande.
 - **Voltar:** botão voltar do controle. Na tela inicial, aperte **duas vezes** para sair.
 - **A tela não abriu direito?** Aperte **MENU** (ou ☰) no controle para trocar o
   "modo de compatibilidade". O app tem 3 modos e tenta sozinho se o primeiro falhar.
+
+## Celular e tablet Android
+
+O mesmo APK funciona no celular e no tablet. O app detecta o aparelho sozinho:
+- **TV:** interface de TV do YouTube, controle remoto, ajuste de tela.
+- **Celular / tablet:** YouTube mobile, com toque, rotação e vídeo em tela cheia.
+
+**Instalar no celular:**
+1. No celular, abra **github.com/JocaDoGit/escudo-tv/releases/latest** e toque em
+   **EscudoTV.apk** para baixar.
+2. Abra o arquivo baixado. O Android pede para permitir que o navegador instale apps:
+   **Configurações → Permitir desta fonte** → volte → **Instalar**.
+
+**Usar no celular:**
+- **Menu:** toque no escudo pequeno na lateral direita da tela.
+- **Voltar:** volta para a página anterior do YouTube; na página inicial, toque duas vezes
+  para sair.
+- **Tela cheia:** toque no botão de tela cheia do vídeo; o app gira para a horizontal.
+- As atualizações chegam do mesmo jeito que na TV.
 
 ## Atualizações automáticas
 
