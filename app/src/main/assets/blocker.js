@@ -124,6 +124,25 @@
       document.addEventListener(ev, (e) => e.stopImmediatePropagation(), true);
     }
 
+    // Segunda proteção: em segundo plano, se o vídeo pausar sem o usuário pedir, volta a tocar.
+    // Pausas feitas pela notificação/tela de bloqueio marcam __escudoUserPause.
+    // Toques na tela (com o app aberto) contam como pausa do usuário.
+    window.__escudoUserPause = false;
+    window.__escudoBg = false;
+    document.addEventListener('pointerdown', () => { window.__escudoUserPause = true; setTimeout(() => { window.__escudoUserPause = false; }, 1500); }, true);
+    document.addEventListener('keydown', () => { window.__escudoUserPause = true; setTimeout(() => { window.__escudoUserPause = false; }, 1500); }, true);
+    document.addEventListener('pause', (e) => {
+      const v = e.target;
+      if (!(v instanceof HTMLMediaElement) || v.ended) return;
+      if (!window.__escudoBg || window.__escudoUserPause) return;
+      [100, 600, 1500].forEach((ms) => setTimeout(() => {
+        if (v.paused && !v.ended && window.__escudoBg && !window.__escudoUserPause) {
+          const p = v.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+      }, ms));
+    }, true);
+
     // Avisa o app quando o vídeo toca/pausa (para a notificação e a tela de bloqueio)
     let lastState = null;
     const report = () => {

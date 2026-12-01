@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
 
     private Device device;
     private FrameLayout root;
-    private WebView web;
+    private BackgroundWebView web;
     private FrameLayout fullscreenBox;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -107,7 +107,8 @@ public class MainActivity extends Activity {
         // ---------- layout ----------
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        web = new WebView(this);
+        web = new BackgroundWebView(this);
+        web.setKeepPlayingInBackground(!isTv());
         web.setBackgroundColor(Color.BLACK);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fullscreenBox = new FrameLayout(this);
@@ -353,14 +354,14 @@ public class MainActivity extends Activity {
     void controlPlayback(String command) {
         runOnUiThread(() -> {
             if ("close".equals(command)) {
-                web.evaluateJavascript("(()=>{const v=document.querySelector('video');if(v)v.pause();})()", null);
+                web.evaluateJavascript("(()=>{window.__escudoUserPause=true;const v=document.querySelector('video');if(v)v.pause();})()", null);
                 stopPlaybackService();
                 finishAndRemoveTask();
                 return;
             }
             String js = "play".equals(command)
-                ? "(()=>{const v=document.querySelector('video');if(v)v.play();})()"
-                : "(()=>{const v=document.querySelector('video');if(v)v.pause();})()";
+                ? "(()=>{window.__escudoUserPause=false;const v=document.querySelector('video');if(v)v.play();})()"
+                : "(()=>{window.__escudoUserPause=true;const v=document.querySelector('video');if(v)v.pause();})()";
             web.evaluateJavascript(js, null);
         });
     }
@@ -596,6 +597,18 @@ public class MainActivity extends Activity {
         // Na TV pausa normalmente. No celular/tablet o vídeo continua (segundo plano).
         if (isTv()) web.onPause();
         CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isTv()) web.evaluateJavascript("window.__escudoBg=true;", null);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!isTv() && web != null) web.evaluateJavascript("window.__escudoBg=false;", null);
     }
 
     @Override
