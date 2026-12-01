@@ -110,6 +110,39 @@
     window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, true);
   }
 
+
+  // ================= Celular / tablet: tocar em segundo plano =================
+  if (MODE === 'mobile') {
+    // A página finge estar sempre visível: o YouTube não pausa ao minimizar ou bloquear a tela
+    const fake = { hidden: false, webkitHidden: false, visibilityState: 'visible', webkitVisibilityState: 'visible' };
+    for (const k of Object.keys(fake)) {
+      try { Object.defineProperty(Document.prototype, k, { configurable: true, get: () => fake[k] }); } catch (e) {}
+    }
+    try { Document.prototype.hasFocus = function hasFocus() { return true; }; } catch (e) {}
+    for (const ev of ['visibilitychange', 'webkitvisibilitychange', 'pagehide', 'freeze', 'blur']) {
+      window.addEventListener(ev, (e) => e.stopImmediatePropagation(), true);
+      document.addEventListener(ev, (e) => e.stopImmediatePropagation(), true);
+    }
+
+    // Avisa o app quando o vídeo toca/pausa (para a notificação e a tela de bloqueio)
+    let lastState = null;
+    const report = () => {
+      const v = document.querySelector('video');
+      if (!v || !window.EscudoNative) return;
+      const ad = !!document.querySelector('.ad-showing, .ad-interrupting');
+      const playing = !v.paused && !v.ended;
+      const title = (document.title || 'Escudo TV').replace(/\s*-\s*YouTube\s*$/i, '');
+      const key = playing + '|' + title;
+      if (key === lastState || (ad && playing)) return;
+      lastState = key;
+      try { window.EscudoNative.state(playing, title); } catch (e) {}
+    };
+    for (const ev of ['play', 'playing', 'pause', 'ended', 'loadedmetadata']) {
+      document.addEventListener(ev, () => setTimeout(report, 60), true);
+    }
+    setInterval(report, 3000);
+  }
+
   // ================= Celular / tablet: esconder anúncios da página =================
   const MOBILE_CSS = `
     ad-slot-renderer, ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer,

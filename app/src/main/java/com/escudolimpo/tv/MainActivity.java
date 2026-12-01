@@ -6,12 +6,14 @@ import android.app.AlertDialog;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -19,6 +21,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -38,6 +41,7 @@ import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import java.io.ByteArrayOutputStream;
+import java.lang.ref.WeakReference;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -85,6 +89,7 @@ public class MainActivity extends Activity {
     private boolean backHeld = false;
     private Updater updater;
     private boolean welcomeQueued = false;
+    private boolean playbackServiceOn = false;
 
     // =====================================================================================
     @SuppressLint("SetJavaScriptEnabled")
@@ -145,6 +150,11 @@ public class MainActivity extends Activity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(web, blockerScript, Collections.singleton("*"));
             documentStartSupported = true;
+        }
+
+        if (!isTv()) {
+            PlaybackService.activityRef = new WeakReference<>(this);
+            web.addJavascriptInterface(new PlaybackBridge(), "EscudoNative");
         }
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -313,6 +323,63 @@ public class MainActivity extends Activity {
     }
 
     // =====================================================================================
+    // Celular / tablet: tocar em segundo plano
+    // =====================================================================================
+    /** Recebe do YouTube (blocker.js) quando o vídeo toca ou pausa. */
+    private class PlaybackBridge {
+        @JavascriptInterface
+        public void state(boolean playing, String title) {
+            runOnUiThread(() -> onPlaybackState(playing, title));
+        }
+    }
+
+    private void onPlaybackState(boolean playing, String title) {
+        if (isTv()) return;
+        if (!playing && !playbackServiceOn) return;
+        if (playing) askNotificationPermissionOnce();
+        Intent i = new Intent(this, PlaybackService.class)
+            .setAction(PlaybackService.ACTION_UPDATE)
+            .putExtra(PlaybackService.EXTRA_PLAYING, playing)
+            .putExtra(PlaybackService.EXTRA_TITLE, title);
+        try {
+            startForegroundService(i);
+            playbackServiceOn = true;
+        } catch (Exception e) {
+            // o Android não deixou iniciar agora (app em segundo plano); tenta na próxima mudança
+        }
+    }
+
+    /** Chamado pelos botões da notificação / tela de bloqueio / fone. */
+    void controlPlayback(String command) {
+        runOnUiThread(() -> {
+            if ("close".equals(command)) {
+                web.evaluateJavascript("(()=>{const v=document.querySelector('video');if(v)v.pause();})()", null);
+                stopPlaybackService();
+                finishAndRemoveTask();
+                return;
+            }
+            String js = "play".equals(command)
+                ? "(()=>{const v=document.querySelector('video');if(v)v.play();})()"
+                : "(()=>{const v=document.querySelector('video');if(v)v.pause();})()";
+            web.evaluateJavascript(js, null);
+        });
+    }
+
+    private void stopPlaybackService() {
+        if (!playbackServiceOn) return;
+        playbackServiceOn = false;
+        stopService(new Intent(this, PlaybackService.class));
+    }
+
+    private void askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("askedNotif", false)) return;
+        prefs.edit().putBoolean("askedNotif", true).apply();
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 42);
+        }
+    }
+
+    // =====================================================================================
     // TV: identificação para a interface de TV
     // =====================================================================================
     private String currentTvUserAgent() {
@@ -427,6 +494,8 @@ public class MainActivity extends Activity {
                     + "• Procurar atualização\n\n"
                     + "DICAS\n"
                     + "• Gire o aparelho ou toque em tela cheia no vídeo\n"
+                    + "• O vídeo continua tocando com a tela bloqueada ou o app minimizado.\n"
+                    + "  Use a notificação para pausar ou fechar\n"
                     + "• Para sair, toque em voltar duas vezes na página inicial";
             new AlertDialog.Builder(this)
                 .setTitle("Bem-vindo ao Escudo TV")
@@ -524,7 +593,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        web.onPause();
+        // Na TV pausa normalmente. No celular/tablet o vídeo continua (segundo plano).
+        if (isTv()) web.onPause();
         CookieManager.getInstance().flush();
     }
 
@@ -537,6 +607,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopPlaybackService();
+        if (PlaybackService.activityRef.get() == this) PlaybackService.activityRef = new WeakReference<>(null);
         if (web != null) web.destroy();
         super.onDestroy();
     }
