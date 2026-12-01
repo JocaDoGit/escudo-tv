@@ -23,11 +23,13 @@ public class BackgroundWebView extends WebView {
 
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
-        if (keepPlayingInBackground && visibility != View.GONE) {
-            // Minimizado (INVISIBLE) ou tela bloqueada: continua como visível
-            super.onWindowVisibilityChanged(View.VISIBLE);
-        } else {
-            super.onWindowVisibilityChanged(visibility);
-        }
+        // Minimizar o app ou bloquear a tela manda GONE/INVISIBLE para o navegador,
+        // que então pausa o vídeo. No celular/tablet, ele continua sempre "visível".
+        super.onWindowVisibilityChanged(keepPlayingInBackground ? View.VISIBLE : visibility);
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, keepPlayingInBackground ? View.VISIBLE : visibility);
     }
 }

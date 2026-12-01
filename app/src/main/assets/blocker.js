@@ -131,16 +131,23 @@
     window.__escudoBg = false;
     document.addEventListener('pointerdown', () => { window.__escudoUserPause = true; setTimeout(() => { window.__escudoUserPause = false; }, 1500); }, true);
     document.addEventListener('keydown', () => { window.__escudoUserPause = true; setTimeout(() => { window.__escudoUserPause = false; }, 1500); }, true);
+    // Limite: no máximo 3 retomadas a cada 20 s. Se o sistema insistir em pausar,
+    // desiste para nunca ficar alternando tocar/pausar.
+    let resumes = [];
     document.addEventListener('pause', (e) => {
       const v = e.target;
       if (!(v instanceof HTMLMediaElement) || v.ended) return;
       if (!window.__escudoBg || window.__escudoUserPause) return;
-      [100, 600, 1500].forEach((ms) => setTimeout(() => {
+      const now = Date.now();
+      resumes = resumes.filter((t) => now - t < 20000);
+      if (resumes.length >= 3) return;
+      resumes.push(now);
+      setTimeout(() => {
         if (v.paused && !v.ended && window.__escudoBg && !window.__escudoUserPause) {
           const p = v.play();
           if (p && p.catch) p.catch(() => {});
         }
-      }, ms));
+      }, 400);
     }, true);
 
     // Avisa o app quando o vídeo toca/pausa (para a notificação e a tela de bloqueio)
@@ -156,8 +163,10 @@
       lastState = key;
       try { window.EscudoNative.state(playing, title); } catch (e) {}
     };
+    let reportTimer = null;
+    const scheduleReport = () => { clearTimeout(reportTimer); reportTimer = setTimeout(report, 1500); };
     for (const ev of ['play', 'playing', 'pause', 'ended', 'loadedmetadata']) {
-      document.addEventListener(ev, () => setTimeout(report, 60), true);
+      document.addEventListener(ev, scheduleReport, true);
     }
     setInterval(report, 3000);
   }
