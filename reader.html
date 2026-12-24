@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Modo leitura</title>
+  <style>
+    body { margin: 0; background: #faf8f3; color: #222; font: 19px/1.7 Georgia, serif; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 40px 22px 80px; }
+    .src { font: 13px system-ui; color: #777; margin-bottom: 8px; word-break: break-all; }
+    .src a { color: #2563eb; }
+    h1.title { font-size: 34px; line-height: 1.25; margin: 0 0 28px; }
+    img, video, figure { max-width: 100%; height: auto; }
+    figure { margin: 24px 0; }
+    figcaption { font: 13px system-ui; color: #666; }
+    a { color: #1d4ed8; }
+    pre, code { font-size: 15px; background: #eee; }
+    pre { padding: 12px; overflow: auto; }
+    blockquote { border-left: 4px solid #ccc; margin: 0; padding-left: 16px; color: #555; }
+    table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 6px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1b1b1d; color: #ddd; } a { color: #8ab4f8; } pre, code { background: #2a2a2d; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="src">Original: <a id="src" href="#"></a></div>
+    <h1 class="title" id="title"></h1>
+    <div id="content"></div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>

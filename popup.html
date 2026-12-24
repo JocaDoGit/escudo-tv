@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    :root {
+      --bg: #f6f7fb; --card: #ffffff; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
+      --brand: #4f46e5; --brand2: #7c3aed; --ok: #16a34a; --bad: #dc2626; --warn: #f59e0b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1117; --card: #1a1d27; --text: #f3f4f6; --muted: #9ca3af; --line: #2a2e3b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; width: 340px; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+    header { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; padding: 16px 16px 46px; position: relative; }
+    header.off { background: linear-gradient(135deg, #6b7280, #4b5563); }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+    .title { font-weight: 700; font-size: 15px; }
+    .sub { font-size: 12px; opacity: .85; }
+    .power { margin-left: auto; }
+
+    .hero { margin: -34px 12px 0; background: var(--card); border-radius: 16px; padding: 14px; box-shadow: 0 6px 20px rgba(17,24,39,.08); position: relative; }
+    .site { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .site .host { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+    .pill { margin-left: auto; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: #dcfce7; color: #166534; }
+    .pill.off { background: #fee2e2; color: #991b1b; }
+    .big { text-align: center; padding: 4px 0 10px; }
+    .big .n { font-size: 40px; font-weight: 800; letter-spacing: -1px; background: linear-gradient(135deg, var(--brand), var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .big .l { color: var(--muted); font-size: 12px; margin-top: -4px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .stat { background: var(--bg); border-radius: 10px; padding: 8px 4px; text-align: center; }
+    .stat .v { font-weight: 700; font-size: 16px; }
+    .stat .k { font-size: 10.5px; color: var(--muted); }
+    .stat.danger { background: #fee2e2; } .stat.danger .v, .stat.danger .k { color: #991b1b; }
+
+    section { margin: 12px; background: var(--card); border-radius: 14px; padding: 4px 12px; }
+    h3 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .opt { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .opt:first-of-type { border-top: 0; }
+    .opt .i { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 15px; background: var(--bg); flex: none; }
+    .opt .t { font-weight: 600; }
+    .opt .d { color: var(--muted); font-size: 11.5px; }
+
+    .sw { position: relative; width: 36px; height: 20px; margin-left: auto; flex: none; }
+    .sw input { opacity: 0; width: 0; height: 0; }
+    .sw span { position: absolute; inset: 0; background: #d1d5db; border-radius: 99px; transition: .2s; cursor: pointer; }
+    .sw span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    .sw input:checked + span { background: var(--ok); }
+    .sw input:checked + span::before { transform: translateX(16px); }
+    header .sw input:checked + span { background: rgba(255,255,255,.45); }
+
+    .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0 12px; }
+    .tools button { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 10px; padding: 10px 8px; font: inherit; font-weight: 600; cursor: pointer; text-align: left; display: flex; gap: 8px; align-items: center; }
+    .tools button:hover { border-color: var(--brand); }
+    .tools button.wide { grid-column: span 2; justify-content: center; color: var(--muted); font-weight: 500; }
+    footer { display: flex; justify-content: space-between; padding: 0 16px 12px; color: var(--muted); font-size: 11.5px; }
+    footer a { color: var(--muted); cursor: pointer; text-decoration: underline; }
+    .toast { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 12px; opacity: 0; transition: .2s; pointer-events: none; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header id="header">
+    <div class="row">
+      <div class="logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+      </div>
+      <div>
+        <div class="title">Escudo Limpo</div>
+        <div class="sub" id="globalLabel">Proteção ativa</div>
+      </div>
+      <label class="sw power" title="Ligar/desligar tudo"><input type="checkbox" id="globalToggle" /><span></span></label>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="site">
+      <span>🌐</span><span class="host" id="host">—</span>
+      <span class="pill" id="sitePill">Protegido</span>
+      <label class="sw"><input type="checkbox" id="siteToggle" /><span></span></label>
+    </div>
+    <div class="big"><div class="n" id="total">0</div><div class="l">itens bloqueados nesta página</div></div>
+    <div class="grid">
+      <div class="stat"><div class="v" id="sAds">0</div><div class="k">Anúncios</div></div>
+      <div class="stat"><div class="v" id="sCookies">0</div><div class="k">Cookies</div></div>
+      <div class="stat"><div class="v" id="sDistr">0</div><div class="k">Distrações</div></div>
+      <div class="stat" id="linkStat"><div class="v" id="sLinks">0</div><div class="k">Links suspeitos</div></div>
+    </div>
+  </div>
+
+  <section>
+    <h3>Proteções</h3>
+    <div class="opt"><div class="i">🚫</div><div><div class="t">Bloquear anúncios</div><div class="d">Banners, rastreadores e comerciais</div></div><label class="sw"><input type="checkbox" data-key="adsOff" /><span></span></label></div>
+    <div class="opt"><div class="i">🍪</div><div><div class="t">Pop-ups de cookies</div><div class="d">Recusa automaticamente e esconde</div></div><label class="sw"><input type="checkbox" data-key="cookiesOff" /><span></span></label></div>
+    <div class="opt"><div class="i">🧘</div><div><div class="t">Controle de distrações</div><div class="d">Newsletter, notificações, vídeos flutuantes</div></div><label class="sw"><input type="checkbox" data-key="distractionsOff" /><span></span></label></div>
+    <div class="opt"><div class="i">🛡️</div><div><div class="t">Alerta de links maliciosos</div><div class="d">Avisa antes de abrir links de golpe</div></div><label class="sw"><input type="checkbox" data-key="linksOff" /><span></span></label></div>
+    <div class="opt"><div class="i">🔁</div><div><div class="t">Auto-rolagem nos Shorts</div><div class="d">YouTube: passa sozinho ao terminar</div></div><label class="sw"><input type="checkbox" data-on-key="autoShorts" /><span></span></label></div>
+    <div class="opt"><div class="i">🧱</div><div><div class="t">Avisos de "desative o adblock"</div><div class="d">Remove a tela que bloqueia o site</div></div><label class="sw"><input type="checkbox" data-key="wallsOff" /><span></span></label></div>
+  </section>
+
+  <section>
+    <h3>Ferramentas</h3>
+    <div class="tools">
+      <button id="reader">📖 Modo leitura</button>
+      <button id="pick">🎯 Esconder elemento</button>
+      <button id="scan">🧹 Limpar agora</button>
+      <button id="clear">↩️ Desfazer escolhas</button>
+    </div>
+  </section>
+
+  <footer><span id="lifetime">Total desde a instalação: 0</span><a id="resetTotals">zerar</a></footer>
+  <div class="toast" id="toast"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

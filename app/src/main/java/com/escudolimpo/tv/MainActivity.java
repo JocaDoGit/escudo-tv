@@ -153,6 +153,8 @@ public class MainActivity extends Activity {
             documentStartSupported = true;
         }
 
+        web.addJavascriptInterface(new KeysBridge(), "EscudoKeys");
+
         if (!isTv()) {
             PlaybackService.activityRef = new WeakReference<>(this);
             web.addJavascriptInterface(new PlaybackBridge(), "EscudoNative");
@@ -187,6 +189,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 maybeShowWelcome();
+                syncAutoShorts();
                 if (!isTv()) return;
                 String fit = prefs.getString("fit", "auto");
                 view.evaluateJavascript(
@@ -491,6 +494,7 @@ public class MainActivity extends Activity {
                 : "COMO ABRIR O MENU\n"
                     + "• Toque no escudo pequeno na lateral direita da tela\n\n"
                     + "NO MENU VOCÊ PODE\n"
+                    + "• Ligar a auto-rolagem nos Shorts\n"
                     + "• Recarregar a página\n"
                     + "• Procurar atualização\n\n"
                     + "DICAS\n"
@@ -514,6 +518,42 @@ public class MainActivity extends Activity {
     }
 
     // =====================================================================================
+    // Auto-rolagem nos Shorts
+    // =====================================================================================
+    /** Permite ao bloqueador apertar "para baixo" como se fosse o controle (Shorts na TV). */
+    private class KeysBridge {
+        @JavascriptInterface
+        public void down() {
+            runOnUiThread(() -> {
+                web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
+                web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN));
+            });
+        }
+    }
+
+    private boolean autoShortsEnabled() {
+        return prefs.getBoolean("autoShorts", false);
+    }
+
+    private void syncAutoShorts() {
+        web.evaluateJavascript("try{localStorage.setItem('escudo-autoshorts','"
+            + (autoShortsEnabled() ? "1" : "0") + "');}catch(e){}", null);
+    }
+
+    private void toggleAutoShorts() {
+        boolean on = !autoShortsEnabled();
+        prefs.edit().putBoolean("autoShorts", on).apply();
+        syncAutoShorts();
+        Toast.makeText(this, on
+            ? "Auto-rolagem nos Shorts LIGADA: ao terminar, passa para o próximo"
+            : "Auto-rolagem nos Shorts DESLIGADA", Toast.LENGTH_LONG).show();
+    }
+
+    private String autoShortsLabel() {
+        return "Auto-rolagem nos Shorts: " + (autoShortsEnabled() ? "LIGADA  ✓" : "desligada");
+    }
+
+    // =====================================================================================
     // Menu de ajustes
     // =====================================================================================
     private static final String[] FIT_VALUES = {"auto", "100", "97", "95", "92", "90", "85"};
@@ -521,12 +561,13 @@ public class MainActivity extends Activity {
     private void showOptions() {
         String title = "Escudo TV — versão " + BuildConfig.VERSION_CODE + " (" + deviceName() + ")";
         if (!isTv()) {
-            String[] items = {"Recarregar", "Ir para a página inicial", "Procurar atualização"};
+            String[] items = {autoShortsLabel(), "Recarregar", "Ir para a página inicial", "Procurar atualização"};
             new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(items, (d, which) -> {
-                    if (which == 0) web.reload();
-                    else if (which == 1) web.loadUrl(HOME_MOBILE);
+                    if (which == 0) toggleAutoShorts();
+                    else if (which == 1) web.reload();
+                    else if (which == 2) web.loadUrl(HOME_MOBILE);
                     else updater.manualCheck();
                 })
                 .show();
@@ -544,7 +585,8 @@ public class MainActivity extends Activity {
             "Ajustar tela: 85%" + ("85".equals(fit) ? "  ✓" : ""),
             "Trocar modo de compatibilidade",
             "Recarregar",
-            "Procurar atualização"
+            "Procurar atualização",
+            autoShortsLabel()
         };
         new AlertDialog.Builder(this)
             .setTitle(title)
@@ -556,8 +598,10 @@ public class MainActivity extends Activity {
                     nextTvUserAgent(true);
                 } else if (which == FIT_VALUES.length + 1) {
                     web.reload();
-                } else {
+                } else if (which == FIT_VALUES.length + 2) {
                     updater.manualCheck();
+                } else {
+                    toggleAutoShorts();
                 }
             })
             .show();

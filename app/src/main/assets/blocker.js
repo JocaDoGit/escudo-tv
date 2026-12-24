@@ -188,6 +188,106 @@
     (document.head || document.documentElement).appendChild(st);
   };
 
+
+  // ================= Auto-rolagem nos Shorts (opção do menu) =================
+  // Ao terminar um Short, passa para o próximo. Se o vídeo travar, tenta passar.
+  // Só recarrega a página quando não há mais Shorts para onde ir.
+  const autoShortsOn = () => { try { return localStorage.getItem('escudo-autoshorts') === '1'; } catch (e) { return false; } };
+  const onShorts = () => /(^|\/)shorts(\/|$)/i.test(location.pathname) || /shorts/i.test(location.hash);
+
+  let shLastHref = null;
+  let shLastTime = -1;
+  let shLastProgress = Date.now();
+  let shAdvancing = false;
+
+  const shReset = () => { shLastTime = -1; shLastProgress = Date.now(); };
+
+  const activeVideo = () => {
+    const vids = [...document.querySelectorAll('video')].filter((v) => {
+      const r = v.getBoundingClientRect();
+      return r.width > 50 && r.height > 50 && r.bottom > 0 && r.top < innerHeight;
+    });
+    return vids.find((v) => !v.paused) || vids[0] || null;
+  };
+
+  const scrollBoxOf = (el) => {
+    for (let p = el && el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 10) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  };
+
+  const atBottom = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 5;
+
+  const pushNext = (v, attempt) => {
+    // 1) botão "próximo" (quando existe)
+    const btn = document.querySelector('#navigation-button-down button, button[aria-label*="próximo" i], button[aria-label*="next video" i]');
+    if (btn && attempt === 0) { btn.click(); return; }
+    // 2) TV: seta para baixo do controle (tecla real, enviada pelo app)
+    if (MODE === 'tv') {
+      try { if (window.EscudoKeys) window.EscudoKeys.down(); } catch (e) {}
+      return;
+    }
+    // 3) celular: rola a lista de Shorts uma tela para baixo
+    const box = scrollBoxOf(v);
+    box.scrollBy({ top: box.clientHeight || innerHeight, behavior: attempt === 0 ? 'smooth' : 'auto' });
+    if (attempt > 0) {
+      try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true })); } catch (e) {}
+    }
+  };
+
+  const reloadShorts = () => {
+    // proteção: no máximo uma atualização a cada 30 s
+    let last = 0;
+    try { last = parseInt(sessionStorage.getItem('escudo-shorts-reload') || '0', 10); } catch (e) {}
+    if (Date.now() - last < 30000) return;
+    try { sessionStorage.setItem('escudo-shorts-reload', String(Date.now())); } catch (e) {}
+    if (MODE === 'tv') location.reload();
+    else location.href = location.origin + '/shorts/';
+  };
+
+  const goNextShort = () => {
+    if (shAdvancing) return;
+    shAdvancing = true;
+    const before = location.href;
+    const v = activeVideo();
+    pushNext(v, 0);
+    setTimeout(() => {
+      if (location.href !== before) { shAdvancing = false; shReset(); return; }
+      pushNext(v, 1); // segunda tentativa, por outro caminho
+      setTimeout(() => {
+        shAdvancing = false;
+        if (location.href !== before) { shReset(); return; }
+        // não mudou: só atualiza se acabou a lista (ou na TV, onde não dá para medir a lista)
+        const box = scrollBoxOf(v);
+        if (MODE === 'tv' || atBottom(box)) reloadShorts();
+        shReset();
+      }, 2500);
+    }, 2500);
+  };
+
+  document.addEventListener('ended', (e) => {
+    if (e.target instanceof HTMLVideoElement && autoShortsOn() && onShorts()) goNextShort();
+  }, true);
+
+  setInterval(() => {
+    if (!autoShortsOn() || !onShorts()) { shLastHref = null; return; }
+    const v = activeVideo();
+    if (!v) return;
+    if (location.href !== shLastHref) { shLastHref = location.href; shReset(); }
+    if (v.loop) v.loop = false; // sem repetir: deixa o Short terminar
+    const d = v.duration, t = v.currentTime;
+    if (isFinite(d) && d > 0) {
+      // terminou (ou voltou ao começo depois de passar de 80%)
+      if (v.ended || d - t < 0.4 || (shLastTime > d * 0.8 && t < 1)) { goNextShort(); return; }
+    }
+    if (v.paused) { shLastProgress = Date.now(); shLastTime = t; return; } // pausado pelo usuário: não mexe
+    if (Math.abs(t - shLastTime) >= 0.05) { shLastTime = t; shLastProgress = Date.now(); return; }
+    // travou: tempo parado por 8 s com o vídeo "tocando"
+    if (Date.now() - shLastProgress > 8000) { shLastProgress = Date.now(); goNextShort(); }
+  }, 1000);
+
   // ================= Camada 3: pular o que passar =================
   const AD_MARKERS = [
     '.ad-showing', '.ad-interrupting', 'ytlr-ad-ui-renderer', 'ytlr-player-ad-overlay-renderer',
